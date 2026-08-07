@@ -76,7 +76,16 @@ func (s Session) buildCommands() [][]string {
 	}
 	cmds = append(cmds,
 		[]string{"select-layout", "-t", s.Name, layout},
+		// Friendly, self-contained defaults applied ONLY to this session (not
+		// the user's global tmux config): mouse for click/scroll/resize, and a
+		// persistent status bar spelling out how to detach / quit.
+		[]string{"set-option", "-t", s.Name, "mouse", "on"},
 		[]string{"set-option", "-t", s.Name, "pane-border-status", "top"},
+		[]string{"set-option", "-t", s.Name, "status", "on"},
+		[]string{"set-option", "-t", s.Name, "status-left-length", "20"},
+		[]string{"set-option", "-t", s.Name, "status-left", " sshmux "},
+		[]string{"set-option", "-t", s.Name, "status-right-length", "90"},
+		[]string{"set-option", "-t", s.Name, "status-right", " detach: Ctrl-b then d · switch pane: click · quit a pane: type exit "},
 		[]string{"select-pane", "-t", s.Name + ":0.0"},
 	)
 	return cmds

@@ -102,6 +102,23 @@ sshmux init      # writes ~/.config/sshmux/profiles.yaml with an example group
 Then edit it to use your own host aliases (`sshmux ls` shows them). Or skip the
 file entirely and build groups with `ctrl+s` in the picker.
 
+## Inside the session (tmux made friendly)
+
+sshmux configures **only the session it creates** (never your global tmux
+config) to be approachable:
+
+- **Mouse is on** — click a pane to focus it, drag borders to resize, scroll to
+  read back.
+- A **status bar** at the bottom always shows the essentials:
+  `detach: Ctrl-b then d · switch pane: click · quit a pane: type exit`
+
+To get out:
+
+- **Leave it running (detach):** press `Ctrl-b`, let go, then `d`. Reattach with
+  `tmux attach` or just run `sshmux` again.
+- **End it:** type `exit` (or `Ctrl-d`) in each pane. When all panes exit, the
+  SSH connections and the session close.
+
 ## How it works
 
 For each pane sshmux runs:

@@ -31,6 +31,17 @@ func TestBuildCommandsShape(t *testing.T) {
 	if news != 1 || splits != 1 {
 		t.Errorf("want 1 new-session and 1 split-window, got %d/%d", news, splits)
 	}
+
+	// Friendly defaults: mouse must be enabled for this session.
+	mouse := false
+	for _, c := range cmds {
+		if len(c) >= 5 && c[0] == "set-option" && c[3] == "mouse" && c[4] == "on" {
+			mouse = true
+		}
+	}
+	if !mouse {
+		t.Error("expected 'set-option -t <s> mouse on' in commands")
+	}
 }
 
 func TestBuildCommandsEmpty(t *testing.T) {
