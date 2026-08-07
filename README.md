@@ -29,20 +29,41 @@ and (optionally) `cd` into a directory and run setup commands on connect.
 ```bash
 git clone https://github.com/mrkayhyun/sshmux
 cd sshmux
-go build -o sshmux .
-# then move ./sshmux somewhere on your PATH
+make install          # builds and installs to /usr/local/bin (may need sudo)
+# or, if you use Go: go install github.com/mrkayhyun/sshmux@latest
 ```
+
+Then run `sshmux` from anywhere.
+
+## Quick start
+
+```bash
+sshmux                 # pick hosts, open them in split panes (this is all you need)
+sshmux help            # full help
+```
+
+That's it — pick hosts with `tab`, press `enter`, and they open in a split tmux
+layout. Everything else below is optional.
 
 ## Usage
 
 ```bash
 sshmux                 # interactive host picker (fuzzy, multi-select)
-sshmux ls              # list hosts from ~/.ssh/config
-sshmux groups          # list groups from the profiles file
-sshmux group prod-web  # open a predefined group
+sshmux <group>         # open a saved group by name (shortcut)
+sshmux ls              # list hosts from your ssh config
+sshmux groups          # list saved groups
+sshmux group <name>    # open a saved group
+sshmux init            # create a starter profiles file you can edit
+sshmux help            # show help
 ```
 
-Picker keys: `↑/↓` move · `tab` select · `ctrl+a` select all · `ctrl+l` cycle layout · `enter` launch · `esc` quit.
+Picker keys: `↑/↓` move · `tab` pick · `ctrl+a` select all · `ctrl+l` cycle layout · **`ctrl+s` save selection as a group** · `enter` open · `esc` quit.
+
+### Save a group without editing YAML
+
+In the picker, select the hosts you want (`tab`), choose a layout (`ctrl+l`),
+then press `ctrl+s` and type a name. Next time just run `sshmux <name>` — no
+config file editing required.
 
 ### Flags
 
@@ -72,12 +93,14 @@ groups:
     hosts: [db-primary, db-replica]   # bare strings = connect only
 ```
 
-Copy it into place:
+Create one the easy way:
 
 ```bash
-mkdir -p ~/.config/sshmux
-cp profiles.example.yaml ~/.config/sshmux/profiles.yaml
+sshmux init      # writes ~/.config/sshmux/profiles.yaml with an example group
 ```
+
+Then edit it to use your own host aliases (`sshmux ls` shows them). Or skip the
+file entirely and build groups with `ctrl+s` in the picker.
 
 ## How it works
 
@@ -95,9 +118,9 @@ tmux never runs out of space. If you're already inside tmux, sshmux
 
 ## Roadmap
 
+- [x] Save current selection as a new group (`ctrl+s`)
 - [ ] Broadcast input to all panes (`synchronize-panes` toggle)
 - [ ] Per-host `cd`/`run` editing from the picker
-- [ ] Save current selection as a new group
 - [ ] WezTerm / iTerm2 native-split backends
 - [ ] Homebrew formula + prebuilt release binaries
 
