@@ -1,0 +1,23 @@
+# sshmux profiles — layers post-connect behavior on top of ~/.ssh/config.
+# Copy to ~/.config/sshmux/profiles.yaml and edit.
+#
+# Each host references a Host alias already defined in your ssh config.
+# `cd`, `run`, and `layout` are the sshmux-only extensions.
+
+groups:
+  prod-web:
+    layout: tiled              # tiled | even-horizontal | even-vertical | main-vertical | main-horizontal
+    hosts:
+      - host: web-1            # ssh config Host alias
+        cd: /srv/app
+        run:
+          - git pull
+          - docker compose ps
+      - host: web-2
+        cd: /srv/app
+
+  db:
+    layout: even-horizontal
+    hosts:
+      - db-primary             # bare string form = just connect, no cd/run
+      - db-replica
