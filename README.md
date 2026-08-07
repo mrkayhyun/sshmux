@@ -1,5 +1,7 @@
 # sshmux
 
+**English** · [한국어](./README.ko.md)
+
 Open multiple SSH sessions from your `~/.ssh/config` in a **split tmux layout**,
 and (optionally) `cd` into a directory and run setup commands on connect.
 
@@ -104,20 +106,32 @@ file entirely and build groups with `ctrl+s` in the picker.
 
 ## Inside the session (tmux made friendly)
 
-sshmux configures **only the session it creates** (never your global tmux
-config) to be approachable:
+sshmux runs on its **own isolated tmux server** (socket `sshmux`), so all of
+this applies only to sshmux sessions — your normal tmux config, sessions, and
+key bindings are never touched.
 
-- **Mouse is on** — click a pane to focus it, drag borders to resize, scroll to
-  read back.
-- A **status bar** at the bottom always shows the essentials:
-  `detach: Ctrl-b then d · switch pane: click · quit a pane: type exit`
+- **One prefix to remember: `Ctrl-b`.** Press it, let go, then a single key.
+  A **status bar** at the bottom always shows the cheatsheet:
+  `Ctrl-b then  ←↑↓→ move · o next · z zoom · d detach · X quit-all   (or type exit)`
+- **Mouse is on too** — click a pane to focus, drag borders to resize, scroll to
+  read back. (Keyboard-only works fine; the mouse is just a bonus.)
 
-To get out:
+Common actions (all after `Ctrl-b`):
 
-- **Leave it running (detach):** press `Ctrl-b`, let go, then `d`. Reattach with
-  `tmux attach` or just run `sshmux` again.
-- **End it:** type `exit` (or `Ctrl-d`) in each pane. When all panes exit, the
-  SSH connections and the session close.
+| Do this | Press |
+|---|---|
+| Move between panes | `Ctrl-b` then `←` `↑` `↓` `→` |
+| Next pane | `Ctrl-b` then `o` |
+| Zoom one pane full-screen (toggle) | `Ctrl-b` then `z` |
+| Detach (leave everything running) | `Ctrl-b` then `d` |
+| Quit **all** panes at once (asks to confirm) | `Ctrl-b` then `X` |
+| Close one pane | type `exit` in it |
+
+Reattach after a detach with `sshmux` again, or `tmux -L sshmux attach`.
+
+> Why the `Ctrl-b` prefix? Each pane runs a real shell, so tmux can't grab plain
+> keys without stealing them from your shell. The prefix is what keeps both
+> working — and the cheatsheet bar means you don't have to memorize anything.
 
 ## How it works
 
@@ -130,8 +144,10 @@ ssh -t <host> 'cd <dir>; <cmd1>; <cmd2>; exec $SHELL -l'
 `exec $SHELL -l` keeps the pane on an interactive login shell after setup
 commands finish. The remote script is single-quoted so `$SHELL` expands on the
 remote host. Panes are added by splitting and re-balancing after each split, so
-tmux never runs out of space. If you're already inside tmux, sshmux
-`switch-client`s to the new session instead of nesting an attach.
+tmux never runs out of space. Everything runs on a dedicated tmux socket
+(`-L sshmux`) to stay isolated from your normal tmux; if you launch it from
+inside another tmux, the new session is nested (press `Ctrl-b` twice to send
+keys to the inner sshmux session).
 
 ## Roadmap
 

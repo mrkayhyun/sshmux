@@ -1,6 +1,11 @@
 // Package tmux turns a set of panes into a tmux session: it creates a detached
 // session, splits a window into one pane per host, applies a layout, and then
-// attaches (or switches, when already inside tmux).
+// attaches.
+//
+// sshmux runs on its OWN tmux server socket ("sshmux") so that all the
+// friendly customizations below — mouse, status-bar cheatsheet, extra key
+// bindings — are fully isolated from the user's normal tmux (their config,
+// sessions, and key bindings are never touched).
 package tmux
 
 import (
@@ -9,6 +14,10 @@ import (
 	"os/exec"
 	"strings"
 )
+
+// Socket is the dedicated tmux server socket sshmux uses, keeping it isolated
+// from the user's default tmux server.
+const Socket = "sshmux"
 
 // Valid tmux layouts sshmux exposes.
 var Layouts = []string{"tiled", "even-horizontal", "even-vertical", "main-vertical", "main-horizontal"}
@@ -48,8 +57,11 @@ func ValidLayout(name string) bool {
 	return false
 }
 
-// buildCommands returns the ordered tmux argument vectors that construct the
-// session (excluding the final attach/switch step).
+// statusRight is the always-visible keyboard cheatsheet shown at the bottom.
+const statusRight = " keys: Ctrl-b then  ←↑↓→ move · o next · z zoom · d detach · X quit-all   (or type exit) "
+
+// buildCommands returns the ordered tmux argument vectors (WITHOUT the leading
+// "-L <socket>") that construct the session, excluding the final attach step.
 func (s Session) buildCommands() [][]string {
 	if len(s.Panes) == 0 {
 		return nil
@@ -74,21 +86,33 @@ func (s Session) buildCommands() [][]string {
 			[]string{"select-pane", "-T", s.Panes[i].Title},
 		)
 	}
+	cmds = append(cmds, []string{"select-layout", "-t", s.Name, layout})
+
+	// Friendly defaults + keyboard cheatsheet. Session-scoped options plus a
+	// few key bindings; safe to set globally because this is our own isolated
+	// socket server.
 	cmds = append(cmds,
-		[]string{"select-layout", "-t", s.Name, layout},
-		// Friendly, self-contained defaults applied ONLY to this session (not
-		// the user's global tmux config): mouse for click/scroll/resize, and a
-		// persistent status bar spelling out how to detach / quit.
 		[]string{"set-option", "-t", s.Name, "mouse", "on"},
 		[]string{"set-option", "-t", s.Name, "pane-border-status", "top"},
+		[]string{"set-option", "-t", s.Name, "pane-border-format", " #{pane_index}: #{pane_title} "},
 		[]string{"set-option", "-t", s.Name, "status", "on"},
-		[]string{"set-option", "-t", s.Name, "status-left-length", "20"},
+		[]string{"set-option", "-t", s.Name, "status-interval", "0"},
+		[]string{"set-option", "-t", s.Name, "status-left-length", "16"},
 		[]string{"set-option", "-t", s.Name, "status-left", " sshmux "},
-		[]string{"set-option", "-t", s.Name, "status-right-length", "90"},
-		[]string{"set-option", "-t", s.Name, "status-right", " detach: Ctrl-b then d · switch pane: click · quit a pane: type exit "},
-		[]string{"select-pane", "-t", s.Name + ":0.0"},
+		[]string{"set-option", "-t", s.Name, "status-right-length", "120"},
+		[]string{"set-option", "-t", s.Name, "status-right", statusRight},
+		// Ctrl-b then o cycles to the next pane (repeatable: hold and tap o).
+		[]string{"bind-key", "-r", "o", "select-pane", "-t", ":.+"},
+		// Ctrl-b then X closes everything at once (with a confirm prompt).
+		[]string{"bind-key", "X", "confirm-before", "-p", "quit all sshmux panes? (y/n)", "kill-session"},
 	)
+	cmds = append(cmds, []string{"select-pane", "-t", s.Name + ":0.0"})
 	return cmds
+}
+
+// argv prepends the isolated socket flag to a tmux subcommand.
+func argv(args []string) []string {
+	return append([]string{"-L", Socket}, args...)
 }
 
 // Run realizes the session. When dryRun is set it only prints the tmux
@@ -100,30 +124,27 @@ func (s Session) Run(dryRun bool) error {
 	}
 
 	if dryRun {
-		for _, args := range cmds {
-			fmt.Println("tmux", strings.Join(args, " "))
+		for _, c := range cmds {
+			fmt.Println("tmux", strings.Join(argv(c), " "))
 		}
-		fmt.Println("tmux", strings.Join(attachArgs(s.Name), " "))
+		fmt.Println("tmux", strings.Join(argv([]string{"attach-session", "-t", s.Name}), " "))
 		return nil
 	}
 
-	for _, args := range cmds {
-		if out, err := exec.Command("tmux", args...).CombinedOutput(); err != nil {
-			return fmt.Errorf("tmux %s: %v: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+	for _, c := range cmds {
+		if out, err := exec.Command("tmux", argv(c)...).CombinedOutput(); err != nil {
+			return fmt.Errorf("tmux %s: %v: %s", strings.Join(c, " "), err, strings.TrimSpace(string(out)))
 		}
+	}
+	if InsideTmux() {
+		fmt.Fprintln(os.Stderr, "sshmux: opening inside your existing tmux (nested). "+
+			"To send keys to the inner sshmux session, press Ctrl-b twice.")
 	}
 	return attach(s.Name)
 }
 
-func attachArgs(name string) []string {
-	if InsideTmux() {
-		return []string{"switch-client", "-t", name}
-	}
-	return []string{"attach-session", "-t", name}
-}
-
 func attach(name string) error {
-	c := exec.Command("tmux", attachArgs(name)...)
+	c := exec.Command("tmux", argv([]string{"attach-session", "-t", name})...)
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return c.Run()
 }
