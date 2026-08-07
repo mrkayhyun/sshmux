@@ -85,3 +85,27 @@ func (c *Config) GroupNames() []string {
 	sort.Strings(names)
 	return names
 }
+
+// Save writes the config to path (creating parent directories as needed).
+func Save(path string, c *Config) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	body, err := yaml.Marshal(c)
+	if err != nil {
+		return err
+	}
+	header := "# sshmux profiles — edit by hand, or let `sshmux` manage groups (ctrl+s in the picker).\n\n"
+	return os.WriteFile(path, append([]byte(header), body...), 0o644)
+}
+
+// AddGroup adds or replaces a named group in the profiles file, preserving
+// any other groups already present.
+func AddGroup(path, name string, g Group) error {
+	c, err := Load(path)
+	if err != nil {
+		return err
+	}
+	c.Groups[name] = g
+	return Save(path, c)
+}
